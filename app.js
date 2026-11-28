@@ -307,18 +307,31 @@ const NATURES = {
 const baseStatsCache = {};
 
 
-function normalizePokemonName(name) {
-  return name
+function normalizePokemonName(name, gender = "") {
+  const normalizedName = name
     .trim()
     .toLowerCase()
     .replace(/[^a-z0-9-]/g, "")
     .replace(/♀/g, "-f")
     .replace(/♂/g, "-m");
+
+  console.log(name)
+  if (normalizedName === "basculegion") {
+    if (gender === "M" || gender === "♂") {
+      return "basculegion-male";
+    }
+
+    if (gender === "F" || gender === "♀") {
+      return "basculegion-female";
+    }
+  }
+
+  return normalizedName;
 }
 
 
-async function getBaseStats(pokemonName) {
-  const key = normalizePokemonName(pokemonName);
+async function getBaseStats(pokemonName, gender = "") {
+  const key = normalizePokemonName(pokemonName, gender);
 
   if (baseStatsCache[key]) {
     return baseStatsCache[key];
@@ -594,7 +607,7 @@ async function generatePdf() {
 
   try {
     for (const pokemon of team) {
-      pokemon.base = await getBaseStats(pokemon.name);
+      pokemon.base = await getBaseStats(pokemon.name, pokemon.gender);
 
       pokemon.finalStats = calculateFinalStats(
         pokemon.base,
