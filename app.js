@@ -10,6 +10,7 @@ const statusEl = document.getElementById("status");
 const preview = document.getElementById("preview");
 const emptyPreview = document.getElementById("emptyPreview");
 const downloadArea = document.getElementById("downloadArea");
+const pdfLanguageEl = document.getElementById("pdfLanguage");
 
 
 let basePdfBytes = null;
@@ -270,6 +271,134 @@ function updateAgeDivision() {
 }
 
 
+function normalizeKey(str) {
+  if (!str) return "";
+  return str
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]/g, "");
+}
+
+
+function buildLookup(dict) {
+  const map = {};
+  if (!dict) return map;
+
+  for (const [en, es] of Object.entries(dict)) {
+    const item = { en, es };
+    map[normalizeKey(en)] = item;
+    map[normalizeKey(es)] = item;
+  }
+
+  return map;
+}
+
+
+const translations =
+  typeof POKEMON_TRANSLATIONS_ES !== "undefined"
+    ? POKEMON_TRANSLATIONS_ES
+    : {
+        species: {},
+        natures: {},
+        abilities: {},
+        items: {},
+        moves: {},
+      };
+
+const speciesLookup = buildLookup(translations.species);
+const natureLookup = buildLookup(translations.natures);
+const abilityLookup = buildLookup(translations.abilities);
+const itemLookup = buildLookup(translations.items);
+const moveLookup = buildLookup(translations.moves);
+
+const FORM_MAP = {
+  ogerponfuente: { en: "Ogerpon-Wellspring", es: "Ogerpon-Fuente" },
+  ogerponmascarafuentee: { en: "Ogerpon-Wellspring", es: "Ogerpon-Fuente" },
+  ogerponhorno: { en: "Ogerpon-Hearthflame", es: "Ogerpon-Horno" },
+  ogerponmascarahorno: { en: "Ogerpon-Hearthflame", es: "Ogerpon-Horno" },
+  ogerponpiedra: { en: "Ogerpon-Cornerstone", es: "Ogerpon-Piedra" },
+  ogerponmascarapiedra: { en: "Ogerpon-Cornerstone", es: "Ogerpon-Piedra" },
+  urshifufluido: { en: "Urshifu-Rapid-Strike", es: "Urshifu-Fluido" },
+  urshifuestilofluido: { en: "Urshifu-Rapid-Strike", es: "Urshifu-Fluido" },
+  urshifugolpefluido: { en: "Urshifu-Rapid-Strike", es: "Urshifu-Fluido" },
+  urshifubrusco: { en: "Urshifu-Single-Strike", es: "Urshifu-Brusco" },
+  urshifuestilobrusco: { en: "Urshifu-Single-Strike", es: "Urshifu-Brusco" },
+  urshifugolpebrusco: { en: "Urshifu-Single-Strike", es: "Urshifu-Brusco" },
+  calyrexglaciar: { en: "Calyrex-Ice", es: "Calyrex-Glaciar" },
+  calyrexjineterglaciar: { en: "Calyrex-Ice", es: "Calyrex-Glaciar" },
+  calyrexespectral: { en: "Calyrex-Shadow", es: "Calyrex-Espectral" },
+  calyrexjineteespectral: { en: "Calyrex-Shadow", es: "Calyrex-Espectral" },
+  landorustotem: { en: "Landorus-Therian", es: "Landorus-Tótem" },
+  tornadustotem: { en: "Tornadus-Therian", es: "Tornadus-Tótem" },
+  thundurustotem: { en: "Thundurus-Therian", es: "Thundurus-Tótem" },
+  enamorustotem: { en: "Enamorus-Therian", es: "Enamorus-Tótem" },
+};
+
+function resolveSpecies(rawName) {
+  const key = normalizeKey(rawName);
+  if (FORM_MAP[key]) return FORM_MAP[key];
+  if (speciesLookup[key]) return speciesLookup[key];
+  return { en: rawName, es: rawName };
+}
+
+function resolveNature(rawNature) {
+  const key = normalizeKey(rawNature);
+  if (natureLookup[key]) return natureLookup[key];
+  return { en: rawNature, es: rawNature };
+}
+
+function resolveAbility(rawAbility) {
+  const key = normalizeKey(rawAbility);
+  if (abilityLookup[key]) return abilityLookup[key];
+  return { en: rawAbility, es: rawAbility };
+}
+
+function resolveItem(rawItem) {
+  const key = normalizeKey(rawItem);
+  if (itemLookup[key]) return itemLookup[key];
+  return { en: rawItem, es: rawItem };
+}
+
+function resolveMove(rawMove) {
+  const key = normalizeKey(rawMove);
+  if (moveLookup[key]) return moveLookup[key];
+  return { en: rawMove, es: rawMove };
+}
+
+function resolvePokemon(pokemon) {
+  const spec = resolveSpecies(pokemon.name);
+  pokemon.speciesEn = spec.en;
+  pokemon.speciesEs = spec.es;
+
+  const nat = resolveNature(pokemon.nature);
+  pokemon.natureEn = nat.en;
+  pokemon.natureEs = nat.es;
+
+  const ab = resolveAbility(pokemon.ability);
+  pokemon.abilityEn = ab.en;
+  pokemon.abilityEs = ab.es;
+
+  const it = resolveItem(pokemon.item);
+  pokemon.itemEn = it.en;
+  pokemon.itemEs = it.es;
+
+  pokemon.movesEn = [];
+  pokemon.movesEs = [];
+  pokemon.moves.forEach((move, i) => {
+    if (move) {
+      const mv = resolveMove(move);
+      pokemon.movesEn[i] = mv.en;
+      pokemon.movesEs[i] = mv.es;
+    } else {
+      pokemon.movesEn[i] = "";
+      pokemon.movesEs[i] = "";
+    }
+  });
+}
+
+
 const NATURES = {
   Lonely: ["Atk", "Def"],
   Adamant: ["Atk", "SpA"],
@@ -417,16 +546,27 @@ function parseEvs(line) {
     Spe: "",
   };
 
-  line
-    .replace(/EVs:/i, "")
-    .split("/")
-    .forEach((part) => {
-      const match = part.trim().match(/^(\d+)\s*(HP|Atk|Def|SpA|SpD|Spe)$/i);
+  const cleaned = line.replace(/^(EVs|Puntos de esfuerzo|Stat Points|Puntos):/i, "");
 
-      if (match) {
-        statPoints[match[2]] = match[1];
-      }
-    });
+  cleaned.split("/").forEach((part) => {
+    const match = part
+      .trim()
+      .match(
+        /^(\d+)\s*(HP|PS|Atk|Atq|Ataque|Def|Defensa|SpA|Spa|At\.?\s*Esp|SAtk|SpD|Spd|Def\.?\s*Esp|SDef|Spe|Vel|Velocidad)$/i,
+      );
+
+    if (match) {
+      const val = match[1];
+      const statRaw = normalizeKey(match[2]);
+
+      if (statRaw === "hp" || statRaw === "ps") statPoints.HP = val;
+      else if (statRaw === "atk" || statRaw === "atq" || statRaw === "ataque") statPoints.Atk = val;
+      else if (statRaw === "def" || statRaw === "defensa") statPoints.Def = val;
+      else if (statRaw === "spa" || statRaw === "atesp" || statRaw === "satk") statPoints.SpA = val;
+      else if (statRaw === "spd" || statRaw === "defesp" || statRaw === "sdef") statPoints.SpD = val;
+      else if (statRaw === "spe" || statRaw === "vel" || statRaw === "velocidad") statPoints.Spe = val;
+    }
+  });
 
   return statPoints;
 }
@@ -463,11 +603,12 @@ function parsePokemon(block) {
   const firstLine = lines[0];
   let namePart = firstLine.split("@")[0].trim();
 
-  const genderMatch = namePart.match(/\((M|F|♂|♀)\)/i);
+  const genderMatch = namePart.match(/\((M|F|H|♂|♀)\)/i);
 
   if (genderMatch) {
-    pokemon.gender = genderMatch[1];
-    namePart = namePart.replace(/\s*\((M|F|♂|♀)\)/i, "");
+    const g = genderMatch[1].toUpperCase();
+    pokemon.gender = g === "H" ? "F" : g === "♂" ? "M" : g === "♀" ? "F" : g;
+    namePart = namePart.replace(/\s*\((M|F|H|♂|♀)\)/i, "");
   }
 
   pokemon.name = namePart;
@@ -481,18 +622,38 @@ function parsePokemon(block) {
   for (const line of lines.slice(1)) {
     const lower = line.toLowerCase();
 
-    if (lower.startsWith("ability:")) {
+    if (lower.startsWith("ability:") || lower.startsWith("habilidad:")) {
       pokemon.ability = line.split(":")[1].trim();
-    } else if (lower.startsWith("evs:")) {
+    } else if (
+      lower.startsWith("evs:") ||
+      lower.startsWith("puntos de esfuerzo:") ||
+      lower.startsWith("stat points:") ||
+      lower.startsWith("puntos:")
+    ) {
       pokemon.statPoints = parseEvs(line);
     } else if (lower.endsWith("nature")) {
       pokemon.nature = line.replace(/nature/i, "").trim();
-    } else if (lower.startsWith("shiny:")) {
+    } else if (lower.startsWith("naturaleza ") || lower.startsWith("naturaleza:")) {
+      pokemon.nature = line.replace(/^naturaleza:?\s*/i, "").trim();
+    } else if (
+      lower.startsWith("shiny:") ||
+      lower.startsWith("variocolor:") ||
+      lower.startsWith("brillante:")
+    ) {
       pokemon.shiny = line.split(":")[1].trim();
     } else if (line.startsWith("-")) {
       if (moveIndex < 4) {
         pokemon.moves[moveIndex] = line.slice(1).trim();
         moveIndex++;
+      }
+    } else {
+      const testNat = resolveNature(line.trim());
+      if (
+        testNat &&
+        (testNat.en.toLowerCase() === line.trim().toLowerCase() ||
+          testNat.es.toLowerCase() === line.trim().toLowerCase())
+      ) {
+        pokemon.nature = line.trim();
       }
     }
   }
@@ -510,14 +671,17 @@ function parseTeam(text) {
 }
 
 
-function getPokemonDisplayName(pokemon) {
-  let name = pokemon.name;
+function getPokemonDisplayName(pokemon, lang = "en") {
+  let name =
+    lang === "es"
+      ? pokemon.speciesEs || pokemon.name
+      : pokemon.speciesEn || pokemon.name;
 
   if (pokemon.gender) {
     name += ` (${pokemon.gender})`;
   }
 
-  if (/^(yes|true|sim)$/i.test(pokemon.shiny)) {
+  if (/^(yes|true|sim|si|sí)$/i.test(pokemon.shiny)) {
     name += " *";
   }
 
@@ -603,16 +767,21 @@ async function generatePdf() {
 
   setStatus("Buscando atributos base dos Pokémon...");
 
+  const pdfLanguage = pdfLanguageEl ? pdfLanguageEl.value : "en";
+  const isEs = pdfLanguage === "es";
+
   const team = parseTeam(document.getElementById("teamText").value);
 
   try {
     for (const pokemon of team) {
-      pokemon.base = await getBaseStats(pokemon.name, pokemon.gender);
+      resolvePokemon(pokemon);
+
+      pokemon.base = await getBaseStats(pokemon.speciesEn, pokemon.gender);
 
       pokemon.finalStats = calculateFinalStats(
         pokemon.base,
         pokemon.statPoints,
-        pokemon.nature,
+        pokemon.natureEn,
       );
     }
   } catch (error) {
@@ -679,12 +848,17 @@ async function generatePdf() {
   team.forEach((pokemon, index) => {
     const coords = slotCoordsPage1(index % 2, Math.floor(index / 2));
 
-    text(page1, getPokemonDisplayName(pokemon), coords.name);
-    text(page1, pokemon.nature, coords.nature);
-    text(page1, pokemon.ability, coords.ability);
-    text(page1, pokemon.item, coords.item);
+    const pNature = isEs ? pokemon.natureEs : pokemon.natureEn;
+    const pAbility = isEs ? pokemon.abilityEs : pokemon.abilityEn;
+    const pItem = isEs ? pokemon.itemEs : pokemon.itemEn;
+    const pMoves = isEs ? pokemon.movesEs : pokemon.movesEn;
 
-    pokemon.moves.forEach((move, moveIndex) => {
+    text(page1, getPokemonDisplayName(pokemon, pdfLanguage), coords.name);
+    text(page1, pNature, coords.nature);
+    text(page1, pAbility, coords.ability);
+    text(page1, pItem, coords.item);
+
+    pMoves.forEach((move, moveIndex) => {
       text(page1, move, coords[`move${moveIndex + 1}`]);
     });
 
@@ -727,27 +901,32 @@ async function generatePdf() {
 
     const y = (labelTop) => pageHeight - labelTop - 1;
 
-    text(page2, getPokemonDisplayName(pokemon), [
+    const pNature = isEs ? pokemon.natureEs : pokemon.natureEn;
+    const pAbility = isEs ? pokemon.abilityEs : pokemon.abilityEn;
+    const pItem = isEs ? pokemon.itemEs : pokemon.itemEn;
+    const pMoves = isEs ? pokemon.movesEs : pokemon.movesEn;
+
+    text(page2, getPokemonDisplayName(pokemon, pdfLanguage), [
       x + pokemonOffset2.name[0],
       y(top + pokemonOffset2.name[1]),
     ]);
 
-    text(page2, pokemon.nature, [
+    text(page2, pNature, [
       x + pokemonOffset2.nature[0],
       y(top + pokemonOffset2.nature[1]),
     ]);
 
-    text(page2, pokemon.ability, [
+    text(page2, pAbility, [
       x + pokemonOffset2.ability[0],
       y(top + pokemonOffset2.ability[1]),
     ]);
 
-    text(page2, pokemon.item, [
+    text(page2, pItem, [
       x + pokemonOffset2.item[0],
       y(top + pokemonOffset2.item[1]),
     ]);
 
-    pokemon.moves.forEach((move, moveIndex) => {
+    pMoves.forEach((move, moveIndex) => {
       const offset = pokemonOffset2[`move${moveIndex + 1}`];
 
       text(page2, move, [x + offset[0], y(top + offset[1])]);
@@ -769,12 +948,14 @@ async function generatePdf() {
   const link = document.createElement("a");
   link.href = url;
 
+  const langSuffix = isEs ? "-es" : "";
+
   const fileName =
     pageMode === "page1"
-      ? "pokemon-team-list-pagina-1.pdf"
+      ? `pokemon-team-list-pagina-1${langSuffix}.pdf`
       : pageMode === "page2"
-        ? "pokemon-team-list-pagina-2.pdf"
-        : "pokemon-team-list-preenchida.pdf";
+        ? `pokemon-team-list-pagina-2${langSuffix}.pdf`
+        : `pokemon-team-list-preenchida${langSuffix}.pdf`;
 
   link.download = fileName;
   link.className = "download-button";
@@ -789,8 +970,9 @@ async function generatePdf() {
         ? "Página 2 gerada com sucesso."
         : "Ambas as páginas foram geradas com sucesso.";
 
+  const langLabel = isEs ? "Espanhol" : "Inglês";
   setStatus(
-    `${team.length} Pokémon preenchido(s), com atributos finais calculados. ${pageMessage}`,
+    `${team.length} Pokémon preenchido(s) no idioma ${langLabel}, com atributos finais calculados. ${pageMessage}`,
     "success",
   );
 }
