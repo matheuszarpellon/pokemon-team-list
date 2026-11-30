@@ -11,6 +11,20 @@ const preview = document.getElementById("preview");
 const emptyPreview = document.getElementById("emptyPreview");
 const downloadArea = document.getElementById("downloadArea");
 const pdfLanguageEl = document.getElementById("pdfLanguage");
+const insertTemplateBtn = document.getElementById("insertTemplateBtn");
+
+const TEAM_TEMPLATES = {
+  en: `Rillaboom (M) @ Grassy Seed\nAbility: Grassy Surge\nEVs: 2 HP / 32 Atk / 32 Spe\nJolly Nature\nShiny: Yes\n- Wood Hammer\n- Grassy Glide\n- High Horsepower\n- Fake Out`,
+  es: `Rillaboom (M) @ Semilla Hierba\nHabilidad: Herbogénesis\nEVs: 2 PS / 32 Atq / 32 Vel\nNaturaleza Alegre\nVariocolor: Sí\n- Mazazo\n- Fitoimpulso\n- Fuerza Equina\n- Sorpresa`,
+};
+
+function updateTeamTemplate(lang) {
+  const teamInput = document.getElementById("teamText");
+  if (!teamInput) return;
+
+  const selectedLang = lang || (pdfLanguageEl ? pdfLanguageEl.value : "en");
+  teamInput.placeholder = TEAM_TEMPLATES[selectedLang] || TEAM_TEMPLATES.en;
+}
 
 
 let basePdfBytes = null;
@@ -1038,6 +1052,31 @@ REQUIRED_FIELDS.forEach(({ id }) => {
 
 setupInfoTooltips();
 
+if (pdfLanguageEl) {
+  pdfLanguageEl.addEventListener("change", (event) => {
+    updateTeamTemplate(event.target.value);
+  });
+}
+
+if (insertTemplateBtn) {
+  insertTemplateBtn.addEventListener("click", () => {
+    const teamInput = document.getElementById("teamText");
+    if (!teamInput) return;
+
+    const selectedLang = pdfLanguageEl ? pdfLanguageEl.value : "en";
+    teamInput.value = TEAM_TEMPLATES[selectedLang] || TEAM_TEMPLATES.en;
+
+    const field = teamInput.closest(".field");
+    if (field) {
+      field.classList.remove("field-error");
+      const message = field.querySelector(".error-message");
+      if (message) {
+        message.remove();
+      }
+    }
+  });
+}
+
 
 generateBtn.addEventListener("click", generatePdf);
 
@@ -1052,3 +1091,4 @@ document.getElementById("currentYear").textContent = new Date().getFullYear();
 
 loadEmbeddedPdf();
 updateAgeDivision();
+updateTeamTemplate();

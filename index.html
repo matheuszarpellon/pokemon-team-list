@@ -251,7 +251,32 @@
       </div>
 
       <div>
-        <h2 class="section-title"><span>🎮</span> Time</h2>
+        <div class="team-header-row">
+          <h2 class="section-title"><span>🎮</span> Time</h2>
+
+          <div class="field" style="min-width: 14rem; margin: 0">
+            <div class="info-wrapper">
+              <label for="pdfLanguage">Idioma da importação e do PDF</label>
+
+              <button
+                type="button"
+                class="info-button"
+                aria-label="Informação sobre idioma da Team List"
+              >
+                i
+              </button>
+
+              <div class="info-box" role="tooltip">
+                Escolha o idioma do time e do PDF. O template de exemplo no campo abaixo muda automaticamente de acordo com o idioma selecionado.
+              </div>
+            </div>
+
+            <select id="pdfLanguage">
+              <option value="en" selected>Inglês (English — Padrão)</option>
+              <option value="es">Espanhol (Español)</option>
+            </select>
+          </div>
+        </div>
 
         <div class="field full">
           <div class="info-wrapper">
@@ -268,6 +293,15 @@
             <div class="info-box" role="tooltip">
               Cole até 6 Pokémon separados por linha em branco, copiando do Showdown (em inglês ou espanhol). Os valores após “EVs:” (ou “Puntos de esfuerzo:”) são tratados como Stat Points.
             </div>
+
+            <button
+              type="button"
+              id="insertTemplateBtn"
+              class="template-link-btn"
+              style="margin-left: auto;"
+            >
+              Inserir exemplo
+            </button>
           </div>
 
           <textarea
@@ -278,29 +312,6 @@
       </div>
 
       <div class="actions">
-        <div class="field" style="min-width: 14rem">
-          <div class="info-wrapper">
-            <label for="pdfLanguage">Idioma da Team List</label>
-
-            <button
-              type="button"
-              class="info-button"
-              aria-label="Informação sobre idioma da Team List"
-            >
-              i
-            </button>
-
-            <div class="info-box" role="tooltip">
-              Escolha o idioma do conteúdo no PDF. Se selecionar Espanhol, nomes de Pokémon, golpes, habilidades, itens e natures serão traduzidos para o espanhol oficial. Você também pode colar seu time em espanhol.
-            </div>
-          </div>
-
-          <select id="pdfLanguage">
-            <option value="en" selected>Inglês (English — Padrão)</option>
-            <option value="es">Espanhol (Español)</option>
-          </select>
-        </div>
-
         <div class="field" style="min-width: 16rem">
           <div class="info-wrapper">
             <label for="pageMode">Páginas para gerar</label>
