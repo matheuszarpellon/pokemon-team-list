@@ -5,6 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Pokémon VGC — Team List Builder</title>
 
+  <link rel="preload" href="fonts/archivo-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="styles.css">
   <script
     src="https://cdn.jsdelivr.net/npm/pdf-lib@1.17.1/dist/pdf-lib.min.js"
@@ -18,330 +19,246 @@
 </head>
 
 <body>
-  <header>
-    <div class="brand">
-      <div class="brand-icon">⚡</div>
+  <header class="site-header">
+    <div class="site-header-inner">
+      <h1 class="wordmark">Team List <span class="wordmark-vgc">VGC</span></h1>
 
-      <div>
-        <h1>Pokémon VGC — Team List Builder</h1>
-        <p>Preencha e exporte a sua Team List para os torneios</p>
-      </div>
+      <p class="tagline">
+        Preencha a Team List oficial dos torneios Play! Pokémon e baixe o PDF
+        pronto para entregar.
+      </p>
     </div>
   </header>
 
-  <div class="privacy-notice">
-    <span class="privacy-icon">🔒</span>
-
-    <p>
-      <strong>Seus dados são processados localmente.</strong>
-      Nenhuma informação pessoal, time ou PDF é enviado ou salvo em servidor,
-      o app consulta apenas informações públicas de atributos base dos Pokémon
-      na PokéAPI.
-      O preenchimento e a geração do arquivo acontecem diretamente
-      no seu navegador.
+  <main class="layout">
+    <p class="privacy-line">
+      <svg class="privacy-icon" viewBox="0 0 16 16" aria-hidden="true">
+        <path d="M4.5 7V5a3.5 3.5 0 0 1 7 0v2h.5a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h.5Zm1.5 0h4V5a2 2 0 0 0-4 0v2Z" fill="currentColor"/>
+      </svg>
+      <span>
+        <strong>Tudo acontece no seu navegador.</strong>
+        Seus dados, seu time e o PDF não são enviados nem salvos em servidor.
+        O app só consulta dados públicos dos Pokémon (tipos e atributos base) na PokéAPI.
+      </span>
     </p>
-  </div>
 
-  <main>
-    <section class="card form-card">
-      <div>
-        <h2 class="section-title"><span>📄</span> PDF do layout oficial</h2>
+    <!-- Passo 1 -->
+    <section class="step step-trainer" aria-labelledby="stepTrainerTitle">
+      <h2 class="step-title" id="stepTrainerTitle">
+        <span class="step-number" aria-hidden="true">1</span>
+        Dados do treinador
+      </h2>
 
-        <div class="embedded-pdf-info">
-          <div class="embedded-pdf-text">
-            
-            <p id="pdfStatusText">
-              O PDF padrão fornecido pela PlayPokémon já está incluso na aplicação.
-            </p>
+      <div class="field-grid">
+        <div class="field full">
+          <label for="playerName">Nome do jogador</label>
+          <input id="playerName" autocomplete="name">
+        </div>
+
+        <div class="field">
+          <label for="trainerName">Nome de treinador no jogo</label>
+          <input id="trainerName">
+        </div>
+
+        <div class="field">
+          <div class="info-wrapper">
+            <label for="playerId">ID do jogador</label>
+            <button type="button" class="info-button" aria-label="Informação sobre ID do jogador">i</button>
+            <div class="info-box" role="tooltip">Seu Player ID da conta Play! Pokémon.</div>
           </div>
+          <input id="playerId" inputmode="numeric">
+        </div>
 
-          <div class="embedded-pdf-actions">
+        <fieldset class="field full date-field">
+          <legend>Data de nascimento</legend>
+
+          <div class="date-row">
             <input
-              type="file"
-              id="pdfFile"
-              accept="application/pdf"
-              hidden
+              id="birthDay"
+              maxlength="2"
+              placeholder="DD"
+              inputmode="numeric"
+              autocomplete="bday-day"
+              aria-label="Dia"
+              aria-describedby="birthDateHint"
             >
-
-            <button type="button" class="secondary-button" id="changePdf">
-              Usar outro PDF
-            </button>
-
-            <button
-              type="button"
-              class="secondary-button"
-              id="restorePdf"
-              hidden
+            <input
+              id="birthMonth"
+              maxlength="2"
+              placeholder="MM"
+              inputmode="numeric"
+              autocomplete="bday-month"
+              aria-label="Mês"
+              aria-describedby="birthDateHint"
             >
-              Voltar ao PDF incluído
-            </button>
+            <input
+              id="birthYear"
+              maxlength="4"
+              placeholder="AAAA"
+              inputmode="numeric"
+              autocomplete="bday-year"
+              aria-label="Ano"
+              aria-describedby="birthDateHint"
+            >
           </div>
+
+          <p class="hint" id="birthDateHint">
+            A divisão é definida automaticamente pelo ano de nascimento.
+          </p>
+        </fieldset>
+
+        <div class="field">
+          <label for="switchProfile">Perfil do Switch</label>
+          <input id="switchProfile">
+        </div>
+
+        <div class="field">
+          <div class="info-wrapper">
+            <label for="supportId">Support ID</label>
+            <button type="button" class="info-button" aria-label="Informação sobre Support ID">i</button>
+            <div class="info-box" role="tooltip">ID de suporte dentro do jogo, no menu Legal Info. Opcional.</div>
+          </div>
+          <input id="supportId">
+        </div>
+
+        <div class="field">
+          <label for="teamName">Nome do time</label>
+          <input id="teamName">
+        </div>
+
+        <div class="field">
+          <label for="ageDivision">Divisão</label>
+          <select id="ageDivision" disabled>
+            <option value="">Insira a data acima</option>
+            <option value="Juniors">Juniors</option>
+            <option value="Seniors">Seniors</option>
+            <option value="Masters">Masters</option>
+          </select>
         </div>
       </div>
+    </section>
 
-      <div>
-        <h2 class="section-title"><span>👤</span> Dados do treinador</h2>
+    <!-- Passo 2 -->
+    <section class="step step-import" aria-labelledby="stepImportTitle">
+      <h2 class="step-title" id="stepImportTitle">
+        <span class="step-number" aria-hidden="true">2</span>
+        Time
+      </h2>
 
-        <div class="field-grid">
-          <div class="field full">
-            <div class="info-wrapper">
-              <label for="playerName">Nome do jogador</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre nome do jogador"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">Seu nome.</div>
-            </div>
-
-            <input id="playerName">
-          </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="trainerName">Nome de Treinador</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre nome de treinador"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                O seu nome exato do treinador dentro do jogo.
-              </div>
-            </div>
-
-            <input id="trainerName">
-          </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="playerId">ID do jogador</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre ID do jogador"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Seu Player ID da conta PlayPokémon!
-              </div>
-            </div>
-
-            <input id="playerId">
-          </div>
-
-          <div class="field full">
-            <div class="info-wrapper">
-              <label>Data de nascimento</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre data de nascimento"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Informe dia, mês e ano separadamente. A sua divisão é definida
-                automaticamente pelo ano de nascimento.
-              </div>
-            </div>
-
-            <div class="date-row">
-              <input id="birthDay" maxlength="2" placeholder="DD">
-              <input id="birthMonth" maxlength="2" placeholder="MM">
-              <input id="birthYear" maxlength="4" placeholder="AAAA">
+      <div class="field-grid">
+        <div class="field full">
+          <div class="info-wrapper">
+            <label for="pdfLanguage">Idioma do time e do PDF</label>
+            <button type="button" class="info-button" aria-label="Informação sobre idioma">i</button>
+            <div class="info-box" role="tooltip">
+              Os nomes de Pokémon, itens, habilidades e golpes saem no PDF neste idioma.
+              Você pode colar o time em inglês ou espanhol, em qualquer opção.
             </div>
           </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="switchProfile">Perfil do Switch</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre perfil do Switch"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Nome do seu perfil utilizado no Nintendo Switch.
-              </div>
-            </div>
-
-            <input id="switchProfile">
-          </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="supportId">Support ID</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre Support ID"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                ID de suporte dentro do jogo, acessível através do menu de
-                Legal Info.
-              </div>
-            </div>
-
-            <input id="supportId">
-          </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="teamName">Nome / Número do time</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre nome do time"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Nome ou número que identifica este time no torneio.
-              </div>
-            </div>
-
-            <input id="teamName">
-          </div>
-
-          <div class="field">
-            <div class="info-wrapper">
-              <label for="ageDivision">Divisão</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre categoria"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Divisão definida automaticamente pelo ano de nascimento,
-                conforme a temporada atual.
-              </div>
-            </div>
-
-            <select id="ageDivision" disabled>
-              <option value="">Insira a data acima</option>
-              <option value="Juniors">Juniors</option>
-              <option value="Seniors">Seniors</option>
-              <option value="Masters">Masters</option>
-            </select>
-          </div>
-        </div>
-      </div>
-
-      <div>
-        <div class="team-header-row">
-          <h2 class="section-title"><span>🎮</span> Time</h2>
-
-          <div class="field" style="min-width: 14rem; margin: 0">
-            <div class="info-wrapper">
-              <label for="pdfLanguage">Idioma da importação e do PDF</label>
-
-              <button
-                type="button"
-                class="info-button"
-                aria-label="Informação sobre idioma da Team List"
-              >
-                i
-              </button>
-
-              <div class="info-box" role="tooltip">
-                Escolha o idioma do time e do PDF. O template de exemplo no campo abaixo muda automaticamente de acordo com o idioma selecionado.
-              </div>
-            </div>
-
-            <select id="pdfLanguage">
-              <option value="en" selected>Inglês (English — Padrão)</option>
-              <option value="es">Espanhol (Español)</option>
-            </select>
-          </div>
+          <select id="pdfLanguage">
+            <option value="en" selected>Inglês (English)</option>
+            <option value="es">Espanhol (Español)</option>
+          </select>
         </div>
 
         <div class="field full">
-          <div class="info-wrapper">
-            <label for="teamText">Importação dos dados do time</label>
-
-            <button
-              type="button"
-              class="info-button"
-              aria-label="Informação sobre importação do time"
-            >
-              i
-            </button>
-
-            <div class="info-box" role="tooltip">
-              Cole até 6 Pokémon separados por linha em branco, copiando do Showdown (em inglês ou espanhol). Os valores após “EVs:” (ou “Puntos de esfuerzo:”) são tratados como Stat Points.
-            </div>
-
-            <button
-              type="button"
-              id="insertTemplateBtn"
-              class="template-link-btn"
-              style="margin-left: auto;"
-            >
+          <div class="label-row">
+            <label for="teamText">Time exportado do Showdown</label>
+            <button type="button" id="insertTemplateBtn" class="text-button">
               Inserir exemplo
             </button>
           </div>
 
           <!-- O placeholder vem de TEAM_TEMPLATES em app.js, conforme o idioma. -->
-          <textarea id="teamText"></textarea>
+          <textarea id="teamText" spellcheck="false" aria-describedby="teamTextHint"></textarea>
+
+          <p class="hint" id="teamTextHint">
+            Cole até 6 Pokémon, separados por linha em branco. Os valores de
+            “EVs:” (ou “Puntos de esfuerzo:”) são lidos como Stat Points.
+          </p>
         </div>
       </div>
+    </section>
+
+    <!-- Folha do time (conferência ao vivo) e PDF gerado -->
+    <section class="sheet" aria-label="Conferência do time e PDF gerado">
+      <div class="sheet-tabs" role="tablist" aria-label="Painel">
+        <button type="button" role="tab" class="sheet-tab" id="tabTeam" aria-selected="true" aria-controls="panelTeam">
+          Seu time <span class="sheet-tab-count" id="teamCount">0/6</span>
+        </button>
+        <button type="button" role="tab" class="sheet-tab" id="tabPdf" aria-selected="false" aria-controls="pdfResult" tabindex="-1" disabled>
+          PDF gerado
+        </button>
+      </div>
+
+      <div class="sheet-panel" id="panelTeam" role="tabpanel" aria-labelledby="tabTeam">
+        <p class="sheet-note" id="teamSheetNote">
+          Cole o time no passo 2 para conferir aqui como cada Pokémon vai sair no PDF.
+        </p>
+
+        <ol class="slots" id="teamSlots"></ol>
+      </div>
+
+      <div class="sheet-panel" id="pdfResult" role="tabpanel" aria-labelledby="tabPdf" hidden>
+        <p class="sheet-note sheet-note-warn" id="pdfStaleNote" hidden>
+          O time mudou depois que este PDF foi gerado. Gere de novo para atualizar.
+        </p>
+        <iframe id="preview" class="preview-frame" title="Pré-visualização do PDF"></iframe>
+
+        <!-- Celular: navegadores móveis não mostram PDF dentro da página. -->
+        <div class="pdf-mobile">
+          <p class="pdf-mobile-summary" id="pdfSummary"></p>
+          <p class="pdf-mobile-note">
+            A prévia não aparece dentro da página no celular. Abra o PDF no
+            leitor do aparelho ou baixe o arquivo.
+          </p>
+          <div class="pdf-mobile-actions">
+            <a class="download-button" id="pdfOpenLink" target="_blank" rel="noopener">Abrir PDF</a>
+            <a class="secondary-link" id="pdfDownloadLink">Baixar PDF</a>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Passo 3 -->
+    <section class="step step-export" aria-labelledby="stepExportTitle">
+      <h2 class="step-title" id="stepExportTitle">
+        <span class="step-number" aria-hidden="true">3</span>
+        Gerar PDF
+      </h2>
+
+      <fieldset class="field page-options">
+        <legend>Páginas para gerar</legend>
+
+        <label class="check-option">
+          <input type="checkbox" name="pages" value="page1" checked>
+          <span>
+            <span class="check-title">Página 1</span>
+            <span class="check-hint">Fica com a organização do torneio. Inclui os atributos finais.</span>
+          </span>
+        </label>
+
+        <label class="check-option">
+          <input type="checkbox" name="pages" value="page2" checked>
+          <span>
+            <span class="check-title">Página 2 (OTS)</span>
+            <span class="check-hint">Mostrada aos oponentes durante as batalhas.</span>
+          </span>
+        </label>
+
+        <label class="check-option">
+          <input type="checkbox" name="pages" value="multi">
+          <span>
+            <span class="check-title">Folha multilíngue</span>
+            <span class="check-hint">
+              O time lado a lado em <span id="multiLanguageList">inglês e espanhol</span>.
+              Folha de apoio, não substitui a Team List oficial.
+            </span>
+          </span>
+        </label>
+      </fieldset>
 
       <div class="actions">
-        <div class="field" style="min-width: 16rem">
-          <div class="info-wrapper">
-            <label for="pageMode">Páginas para gerar</label>
-
-            <button
-              type="button"
-              class="info-button"
-              aria-label="Informação sobre páginas para gerar"
-            >
-              i
-            </button>
-
-            <div class="info-box" role="tooltip">
-              Escolha se deseja exportar as duas páginas da Team List, apenas
-              a página 1 (lista que será disponibilizada exclusivamente para a
-              organização) ou apenas a página 2 (OTS, que será compartilhada
-              com os oponentes durante as batalhas).
-            </div>
-          </div>
-
-          <select id="pageMode">
-            <option value="both" selected>Ambas as páginas</option>
-            <option value="page1">Somente página 1 — Organização</option>
-            <option value="page2">Somente página 2 — Oponentes</option>
-          </select>
-        </div>
-
         <button type="button" class="primary-button" id="generate">
           Gerar PDF preenchido
         </button>
@@ -349,36 +266,31 @@
         <div id="downloadArea"></div>
       </div>
 
-      <div id="status" class="status"></div>
-    </section>
+      <div id="status" class="status" role="status" aria-live="polite"></div>
 
-    <section class="card preview-card">
-      <div class="preview-header">
-        <h2 class="section-title"><span>👁️</span> Pré-visualização</h2>
-      </div>
+      <div class="template-pdf">
+        <input type="file" id="pdfFile" accept="application/pdf" hidden>
 
-      <div id="emptyPreview" class="empty-preview">
-        <div>
-          <strong>Nenhum PDF gerado ainda</strong>
-          Preencha os dados e clique em
-          <em>Gerar PDF preenchido</em>.
+        <p id="pdfStatusText">Usando a Team List oficial incluída no app.</p>
+
+        <div class="template-pdf-actions">
+          <button type="button" class="text-button" id="changePdf">
+            Usar outro PDF
+          </button>
+          <button type="button" class="text-button" id="restorePdf" hidden>
+            Voltar à Team List oficial
+          </button>
         </div>
       </div>
-
-      <iframe
-        id="preview"
-        class="preview-frame"
-        title="Pré-visualização do PDF"
-        hidden
-      ></iframe>
     </section>
   </main>
 
   <footer class="site-footer">
     <p>
-      © <span id="currentYear"></span> Pokémon VGC — Team List Builder. Todos
-      os direitos reservados. Desenvolvido por
-      <strong>Matheus V. Zarpellon</strong>.
+      © <span id="currentYear"></span> Desenvolvido por
+      <strong>Matheus V. Zarpellon</strong>. Ferramenta não oficial, sem
+      vínculo com Nintendo, The Pokémon Company ou Play! Pokémon.
+      Pokémon é marca registrada de Nintendo, Creatures Inc. e GAME FREAK Inc.
     </p>
   </footer>
 </body>
