@@ -29,6 +29,7 @@ function updateTeamTemplate(lang) {
 
 let basePdfBytes = null;
 let usingEmbeddedPdf = true;
+let currentPdfUrl = null;
 
 
 const LAYOUT = {
@@ -92,6 +93,10 @@ function setStatus(message, type = "") {
   statusEl.textContent = message;
   statusEl.className = `status ${type}`;
 }
+
+
+// Erro com mensagem pronta para mostrar ao usuário.
+class UserFacingError extends Error {}
 
 
 function loadEmbeddedPdf() {
@@ -238,6 +243,42 @@ function validateRequiredFields() {
 }
 
 
+// Retorna a mensagem de erro, ou "" se a data for válida.
+function validateBirthDate() {
+  const dayInput = document.getElementById("birthDay");
+  const day = dayInput.value.trim();
+  const month = document.getElementById("birthMonth").value.trim();
+  const year = document.getElementById("birthYear").value.trim();
+
+  let message = "";
+
+  if (![day, month, year].every((part) => /^\d+$/.test(part))) {
+    message = "A data de nascimento deve conter apenas números.";
+  } else {
+    const d = Number(day);
+    const m = Number(month);
+    const y = Number(year);
+    const date = new Date(y, m - 1, d);
+    const isRealDate =
+      date.getFullYear() === y &&
+      date.getMonth() === m - 1 &&
+      date.getDate() === d;
+
+    if (year.length !== 4 || !isRealDate) {
+      message = "Data de nascimento inválida. Use DD / MM / AAAA.";
+    } else if (date > new Date() || y < 1900) {
+      message = "Data de nascimento fora do intervalo permitido.";
+    }
+  }
+
+  if (message) {
+    markFieldError(dayInput, message);
+  }
+
+  return message;
+}
+
+
 function getCurrentSeasonYear() {
   const today = new Date();
   const year = today.getFullYear();
@@ -273,14 +314,14 @@ function updateAgeDivision() {
   const category = getCategoryByBirthYear(birthYear);
 
   const ageDivision = document.getElementById("ageDivision");
+  const previousCategory = ageDivision.value;
 
   ageDivision.value = category;
   ageDivision.disabled = !category;
 
-  if (category) {
+  // Avisa só quando a divisão muda, sem apagar outras mensagens de status.
+  if (category && category !== previousCategory) {
     setStatus(`Divisão definida automaticamente: ${category}.`, "success");
-  } else {
-    setStatus("");
   }
 }
 
@@ -329,7 +370,7 @@ const moveLookup = buildLookup(translations.moves);
 
 const FORM_MAP = {
   ogerponfuente: { en: "Ogerpon-Wellspring", es: "Ogerpon-Fuente" },
-  ogerponmascarafuentee: { en: "Ogerpon-Wellspring", es: "Ogerpon-Fuente" },
+  ogerponmascarafuente: { en: "Ogerpon-Wellspring", es: "Ogerpon-Fuente" },
   ogerponhorno: { en: "Ogerpon-Hearthflame", es: "Ogerpon-Horno" },
   ogerponmascarahorno: { en: "Ogerpon-Hearthflame", es: "Ogerpon-Horno" },
   ogerponpiedra: { en: "Ogerpon-Cornerstone", es: "Ogerpon-Piedra" },
@@ -449,27 +490,114 @@ const NATURES = {
 
 const baseStatsCache = {};
 
+const POKEAPI_BASE_URL = "https://pokeapi.co/api/v2";
+
+// Nomes do Showdown cujo equivalente na PokéAPI é diferente.
+const POKEAPI_NAME_OVERRIDES = {
+  "tauros-paldea-combat": "tauros-paldea-combat-breed",
+  "tauros-paldea-blaze": "tauros-paldea-blaze-breed",
+  "tauros-paldea-aqua": "tauros-paldea-aqua-breed",
+  "meowstic-m": "meowstic-male",
+  "meowstic-f": "meowstic-female",
+  "meowstic-m-mega": "meowstic-male-mega",
+  "meowstic-f-mega": "meowstic-female-mega",
+  "indeedee-m": "indeedee-male",
+  "indeedee-f": "indeedee-female",
+  "basculegion-m": "basculegion-male",
+  "basculegion-f": "basculegion-female",
+  "oinkologne-m": "oinkologne-male",
+  "oinkologne-f": "oinkologne-female",
+  "necrozma-dusk-mane": "necrozma-dusk",
+  "necrozma-dawn-wings": "necrozma-dawn",
+  "maushold-four": "maushold-family-of-four",
+  "darmanitan-galar": "darmanitan-galar-standard",
+  "minior-meteor": "minior-red-meteor",
+  "ogerpon-teal-tera": "ogerpon",
+  "ogerpon-wellspring": "ogerpon-wellspring-mask",
+  "ogerpon-wellspring-tera": "ogerpon-wellspring-mask",
+  "ogerpon-hearthflame": "ogerpon-hearthflame-mask",
+  "ogerpon-hearthflame-tera": "ogerpon-hearthflame-mask",
+  "ogerpon-cornerstone": "ogerpon-cornerstone-mask",
+  "ogerpon-cornerstone-tera": "ogerpon-cornerstone-mask",
+};
+
+// Espécies cujas formas por gênero têm atributos diferentes.
+const GENDERED_SPECIES = ["basculegion", "indeedee", "meowstic", "oinkologne"];
+
+// Formas apenas cosméticas: os atributos são os mesmos da espécie base.
+const COSMETIC_FORM_BASES = [
+  "pikachu", "pichu", "burmy", "cherrim", "shellos", "gastrodon", "arceus",
+  "deerling", "sawsbuck", "genesect", "greninja", "vivillon", "furfrou",
+  "silvally", "sinistea", "polteageist", "alcremie", "squawkabilly",
+  "poltchageist", "sinistcha", "rockruff",
+];
+
 
 function normalizePokemonName(name, gender = "") {
-  const normalizedName = name
+  let slug = name
     .trim()
     .toLowerCase()
-    .replace(/[^a-z0-9-]/g, "")
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
     .replace(/♀/g, "-f")
-    .replace(/♂/g, "-m");
+    .replace(/♂/g, "-m")
+    .replace(/[.'’:%]/g, "")
+    .replace(/\s+/g, "-")
+    .replace(/[^a-z0-9-]/g, "")
+    .replace(/-+/g, "-")
+    .replace(/^-|-$/g, "");
 
-  console.log(name)
-  if (normalizedName === "basculegion") {
-    if (gender === "M" || gender === "♂") {
-      return "basculegion-male";
-    }
+  slug = slug.replace(/-gmax$/, "");
 
-    if (gender === "F" || gender === "♀") {
-      return "basculegion-female";
-    }
+  const cosmeticBase = COSMETIC_FORM_BASES.find((base) =>
+    slug.startsWith(`${base}-`),
+  );
+
+  if (cosmeticBase) {
+    slug = cosmeticBase;
   }
 
-  return normalizedName;
+  if (GENDERED_SPECIES.includes(slug)) {
+    return gender === "F" ? `${slug}-female` : `${slug}-male`;
+  }
+
+  return POKEAPI_NAME_OVERRIDES[slug] || slug;
+}
+
+
+async function fetchPokemonData(slug) {
+  const response = await fetch(`${POKEAPI_BASE_URL}/pokemon/${slug}`);
+
+  if (response.ok) {
+    return response.json();
+  }
+
+  if (response.status !== 404) {
+    throw new UserFacingError(
+      `Falha ao consultar a PokéAPI (HTTP ${response.status}). Tente novamente.`,
+    );
+  }
+
+  // Espécies como Landorus ou Urshifu só existem na PokéAPI com o nome da
+  // forma padrão (landorus-incarnate, urshifu-single-strike...).
+  const speciesResponse = await fetch(
+    `${POKEAPI_BASE_URL}/pokemon-species/${slug}`,
+  );
+
+  if (!speciesResponse.ok) {
+    return null;
+  }
+
+  const species = await speciesResponse.json();
+  const defaultVariety = species.varieties.find((v) => v.is_default);
+
+  if (!defaultVariety) {
+    return null;
+  }
+
+  const varietyResponse = await fetch(defaultVariety.pokemon.url);
+
+  return varietyResponse.ok ? varietyResponse.json() : null;
 }
 
 
@@ -480,15 +608,13 @@ async function getBaseStats(pokemonName, gender = "") {
     return baseStatsCache[key];
   }
 
-  const response = await fetch(`https://pokeapi.co/api/v2/pokemon/${key}`);
+  const data = await fetchPokemonData(key);
 
-  if (!response.ok) {
-    throw new Error(
+  if (!data) {
+    throw new UserFacingError(
       `Não encontrei os atributos base de "${pokemonName}". Verifique o nome ou use a forma completa, como Ogerpon-Wellspring.`,
     );
   }
-
-  const data = await response.json();
   const stats = {};
 
   data.stats.forEach((stat) => {
@@ -617,12 +743,20 @@ function parsePokemon(block) {
   const firstLine = lines[0];
   let namePart = firstLine.split("@")[0].trim();
 
-  const genderMatch = namePart.match(/\((M|F|H|♂|♀)\)/i);
+  const genderRegex = /\s*\((M|F|H|♂|♀)\)\s*$/i;
+  const genderMatch = namePart.match(genderRegex);
 
   if (genderMatch) {
     const g = genderMatch[1].toUpperCase();
     pokemon.gender = g === "H" ? "F" : g === "♂" ? "M" : g === "♀" ? "F" : g;
-    namePart = namePart.replace(/\s*\((M|F|H|♂|♀)\)/i, "");
+    namePart = namePart.replace(genderRegex, "");
+  }
+
+  // Formato com apelido do Showdown: "Apelido (Espécie)".
+  const nicknameMatch = namePart.match(/^.+\(([^()]+)\)$/);
+
+  if (nicknameMatch) {
+    namePart = nicknameMatch[1].trim();
   }
 
   pokemon.name = namePart;
@@ -660,15 +794,10 @@ function parsePokemon(block) {
         pokemon.moves[moveIndex] = line.slice(1).trim();
         moveIndex++;
       }
-    } else {
-      const testNat = resolveNature(line.trim());
-      if (
-        testNat &&
-        (testNat.en.toLowerCase() === line.trim().toLowerCase() ||
-          testNat.es.toLowerCase() === line.trim().toLowerCase())
-      ) {
-        pokemon.nature = line.trim();
-      }
+    } else if (natureLookup[normalizeKey(line)]) {
+      // Linha contendo só o nome da natureza (ex.: "Alegre").
+      // Outras linhas (Level, Tera Type, IVs...) são ignoradas.
+      pokemon.nature = line;
     }
   }
 
@@ -703,43 +832,42 @@ function getPokemonDisplayName(pokemon, lang = "en") {
 }
 
 
-function slotCoordsPage1(columnIndex, rowIndex) {
-  const columns = [27, 319];
-  const rowTops = [170.9, 372.3, 573.7];
-  const pageHeight = 792;
+const PAGE_HEIGHT = 792;
+const SLOT_COLUMNS = [27, 319];
+const SLOT_ROW_TOPS = {
+  page1: [170.9, 372.3, 573.7],
+  page2: [168.6, 370.0, 571.4],
+};
 
-  const x = columns[columnIndex];
+// Largura máxima (em pontos) de cada campo, medida no layout oficial.
+// Textos mais longos têm a fonte reduzida para caber.
+const FIELD_MAX_WIDTH = {
+  headerLeft: 165, // de x=145 até o fim da linha (x≈310)
+  headerRight: 150, // de x=435 até o fim da linha (x≈590)
+  slotName: 200, // linhas "Pokémon" e "Stat Alignment" ocupam o slot todo
+  slotPage1: 150, // termina antes da coluna de atributos (x≈247)
+  slotPage2: 200, // a página 2 não tem coluna de atributos
+};
+
+
+// Coordenadas de todos os campos de um slot de Pokémon (0 a 5).
+// "row3" em offsets substitui campos só na terceira linha.
+function slotCoords(offsets, rowTops, slotIndex) {
+  const x = SLOT_COLUMNS[slotIndex % 2];
+  const rowIndex = Math.floor(slotIndex / 2);
   const top = rowTops[rowIndex];
-  const offset = LAYOUT.pokemonPage1;
+  const rowOverrides = rowIndex === 2 && offsets.row3 ? offsets.row3 : {};
 
-  const isLastRow = rowIndex === 2;
-  const row3 = offset.row3;
+  const coords = {};
 
-  const y = (labelTop) => pageHeight - labelTop - 1;
+  for (const [field, offset] of Object.entries(offsets)) {
+    if (field === "row3") continue;
 
-  return {
-    name: [x + offset.name[0], y(top + offset.name[1])],
-    nature: [x + offset.nature[0], y(top + offset.nature[1])],
-    ability: [x + offset.ability[0], y(top + offset.ability[1])],
-    item: [x + offset.item[0], y(top + offset.item[1])],
-    move1: [x + offset.move1[0], y(top + offset.move1[1])],
-    move2: [x + offset.move2[0], y(top + offset.move2[1])],
-    move3: [x + offset.move3[0], y(top + offset.move3[1])],
+    const [dx, dy] = rowOverrides[field] || offset;
+    coords[field] = [x + dx, PAGE_HEIGHT - (top + dy) - 1];
+  }
 
-    move4: isLastRow
-      ? [x + row3.move4[0], y(top + row3.move4[1])]
-      : [x + offset.move4[0], y(top + offset.move4[1])],
-
-    hp: [x + offset.hp[0], y(top + offset.hp[1])],
-    atk: [x + offset.atk[0], y(top + offset.atk[1])],
-    def: [x + offset.def[0], y(top + offset.def[1])],
-    spa: [x + offset.spa[0], y(top + offset.spa[1])],
-    spd: [x + offset.spd[0], y(top + offset.spd[1])],
-
-    spe: isLastRow
-      ? [x + row3.spe[0], y(top + row3.spe[1])]
-      : [x + offset.spe[0], y(top + offset.spe[1])],
-  };
+  return coords;
 }
 
 
@@ -760,7 +888,64 @@ async function exportSelectedPages(pdfDoc, pageMode) {
 }
 
 
+const STAT_POINTS_MAX_PER_STAT = 32;
+const STAT_POINTS_MAX_TOTAL = 66;
+
+
+function validateStatPoints(team) {
+  const problems = [];
+
+  team.forEach((pokemon, index) => {
+    const label = pokemon.name || `Pokémon ${index + 1}`;
+    const values = Object.entries(pokemon.statPoints).map(([stat, value]) => [
+      stat,
+      Number(value || 0),
+    ]);
+
+    const overLimit = values
+      .filter(([, value]) => value > STAT_POINTS_MAX_PER_STAT)
+      .map(([stat, value]) => `${value} ${stat}`);
+
+    if (overLimit.length) {
+      problems.push(
+        `${label}: ${overLimit.join(", ")} (máximo ${STAT_POINTS_MAX_PER_STAT} por atributo)`,
+      );
+    }
+
+    const total = values.reduce((sum, [, value]) => sum + value, 0);
+
+    if (total > STAT_POINTS_MAX_TOTAL) {
+      problems.push(
+        `${label}: total de ${total} (máximo ${STAT_POINTS_MAX_TOTAL})`,
+      );
+    }
+  });
+
+  return problems;
+}
+
+
 async function generatePdf() {
+  generateBtn.disabled = true;
+
+  try {
+    await buildFilledPdf();
+  } catch (error) {
+    console.error(error);
+
+    setStatus(
+      error instanceof UserFacingError
+        ? error.message
+        : `Erro inesperado ao gerar o PDF: ${error.message}`,
+      "error",
+    );
+  } finally {
+    generateBtn.disabled = false;
+  }
+}
+
+
+async function buildFilledPdf() {
   if (!basePdfBytes) {
     setStatus(
       "O PDF oficial não foi carregado. Recarregue a página ou selecione outro PDF.",
@@ -779,12 +964,26 @@ async function generatePdf() {
     return;
   }
 
+  const birthDateError = validateBirthDate();
+
+  if (birthDateError) {
+    throw new UserFacingError(birthDateError);
+  }
+
   setStatus("Buscando atributos base dos Pokémon...");
 
   const pdfLanguage = pdfLanguageEl ? pdfLanguageEl.value : "en";
   const isEs = pdfLanguage === "es";
 
   const team = parseTeam(document.getElementById("teamText").value);
+
+  const statPointProblems = validateStatPoints(team);
+
+  if (statPointProblems.length) {
+    throw new UserFacingError(
+      `Stat Points inválidos. ${statPointProblems.join("; ")}. Se você colou EVs do sistema antigo (ex.: 252), converta para Stat Points.`,
+    );
+  }
 
   try {
     for (const pokemon of team) {
@@ -799,8 +998,11 @@ async function generatePdf() {
       );
     }
   } catch (error) {
-    setStatus(error.message, "error");
-    return;
+    if (error instanceof UserFacingError) throw error;
+
+    throw new UserFacingError(
+      "Não foi possível acessar a PokéAPI. Verifique sua conexão com a internet e tente novamente.",
+    );
   }
 
   setStatus("Gerando PDF preenchido...");
@@ -818,14 +1020,55 @@ async function generatePdf() {
     ageDivision: document.getElementById("ageDivision").value,
   };
 
-  const pdfDoc = await PDFDocument.load(basePdfBytes);
+  let pdfDoc;
+
+  try {
+    pdfDoc = await PDFDocument.load(basePdfBytes);
+  } catch {
+    throw new UserFacingError(
+      usingEmbeddedPdf
+        ? "Não foi possível ler o PDF oficial incluído. Recarregue a página."
+        : "Não foi possível ler o PDF selecionado. Verifique se é um PDF válido ou volte ao PDF incluído.",
+    );
+  }
+
   const helvetica = await pdfDoc.embedFont(StandardFonts.Helvetica);
   const pages = pdfDoc.getPages();
 
-  function text(page, value, coords, size = 16) {
+  if (pages.length < 2) {
+    throw new UserFacingError(
+      `O PDF base precisa ter 2 páginas (o selecionado tem ${pages.length}). Use o layout oficial da Team List ou volte ao PDF incluído.`,
+    );
+  }
+
+  const DEFAULT_FONT_SIZE = 16;
+  const MIN_FONT_SIZE = 8;
+
+  function text(page, value, coords, maxWidth = Infinity) {
     if (!value) return;
 
-    page.drawText(String(value), {
+    const content = String(value);
+
+    try {
+      // A fonte padrão só aceita caracteres WinAnsi (latinos).
+      helvetica.encodeText(content);
+    } catch {
+      throw new UserFacingError(
+        `O texto "${content}" tem caracteres que o PDF não suporta (como emoji ou letras não latinas). Ajuste esse campo e tente novamente.`,
+      );
+    }
+
+    let size = DEFAULT_FONT_SIZE;
+    const width = helvetica.widthOfTextAtSize(content, size);
+
+    if (width > maxWidth) {
+      size = Math.max(
+        MIN_FONT_SIZE,
+        Math.floor(((size * maxWidth) / width) * 10) / 10,
+      );
+    }
+
+    page.drawText(content, {
       x: coords[0],
       y: coords[1],
       size,
@@ -834,124 +1077,90 @@ async function generatePdf() {
     });
   }
 
+  function drawAgeDivision(page, layout) {
+    const key = data.ageDivision.toLowerCase();
+
+    if (layout[key]) {
+      text(page, "X", layout[key]);
+    }
+  }
+
+  function drawPokemonSlot(page, coords, pokemon, slotWidth, withStats) {
+    const nature = isEs ? pokemon.natureEs : pokemon.natureEn;
+    const ability = isEs ? pokemon.abilityEs : pokemon.abilityEn;
+    const item = isEs ? pokemon.itemEs : pokemon.itemEn;
+    const moves = isEs ? pokemon.movesEs : pokemon.movesEn;
+
+    text(
+      page,
+      getPokemonDisplayName(pokemon, pdfLanguage),
+      coords.name,
+      FIELD_MAX_WIDTH.slotName,
+    );
+    text(page, nature, coords.nature, FIELD_MAX_WIDTH.slotName);
+    text(page, ability, coords.ability, slotWidth);
+    text(page, item, coords.item, slotWidth);
+
+    moves.forEach((move, moveIndex) => {
+      text(page, move, coords[`move${moveIndex + 1}`], slotWidth);
+    });
+
+    if (!withStats) return;
+
+    text(page, pokemon.finalStats.HP, coords.hp);
+    text(page, pokemon.finalStats.Atk, coords.atk);
+    text(page, pokemon.finalStats.Def, coords.def);
+    text(page, pokemon.finalStats.SpA, coords.spa);
+    text(page, pokemon.finalStats.SpD, coords.spd);
+    text(page, pokemon.finalStats.Spe, coords.spe);
+  }
+
+  const { headerLeft, headerRight } = FIELD_MAX_WIDTH;
+
   const page1 = pages[0];
   const p1 = LAYOUT.page1;
 
-  text(page1, data.playerName, p1.playerName);
-  text(page1, data.trainerName, p1.trainerName);
-  text(page1, data.playerId, p1.playerId);
-  text(page1, data.teamName, p1.teamName);
+  text(page1, data.playerName, p1.playerName, headerLeft);
+  text(page1, data.trainerName, p1.trainerName, headerLeft);
+  text(page1, data.playerId, p1.playerId, headerRight);
+  text(page1, data.teamName, p1.teamName, headerLeft);
   text(page1, data.birthDay, p1.birthDay);
   text(page1, data.birthMonth, p1.birthMonth);
   text(page1, data.birthYear, p1.birthYear);
-  text(page1, data.switchProfile, p1.switchProfile);
-  text(page1, data.supportId, p1.supportId);
-
-  if (data.ageDivision === "Juniors") {
-    text(page1, "X", p1.juniors);
-  }
-
-  if (data.ageDivision === "Seniors") {
-    text(page1, "X", p1.seniors);
-  }
-
-  if (data.ageDivision === "Masters") {
-    text(page1, "X", p1.masters);
-  }
+  text(page1, data.switchProfile, p1.switchProfile, headerLeft);
+  text(page1, data.supportId, p1.supportId, headerRight);
+  drawAgeDivision(page1, p1);
 
   team.forEach((pokemon, index) => {
-    const coords = slotCoordsPage1(index % 2, Math.floor(index / 2));
-
-    const pNature = isEs ? pokemon.natureEs : pokemon.natureEn;
-    const pAbility = isEs ? pokemon.abilityEs : pokemon.abilityEn;
-    const pItem = isEs ? pokemon.itemEs : pokemon.itemEn;
-    const pMoves = isEs ? pokemon.movesEs : pokemon.movesEn;
-
-    text(page1, getPokemonDisplayName(pokemon, pdfLanguage), coords.name);
-    text(page1, pNature, coords.nature);
-    text(page1, pAbility, coords.ability);
-    text(page1, pItem, coords.item);
-
-    pMoves.forEach((move, moveIndex) => {
-      text(page1, move, coords[`move${moveIndex + 1}`]);
-    });
-
-    text(page1, pokemon.finalStats.HP, coords.hp);
-    text(page1, pokemon.finalStats.Atk, coords.atk);
-    text(page1, pokemon.finalStats.Def, coords.def);
-    text(page1, pokemon.finalStats.SpA, coords.spa);
-    text(page1, pokemon.finalStats.SpD, coords.spd);
-    text(page1, pokemon.finalStats.Spe, coords.spe);
+    const coords = slotCoords(LAYOUT.pokemonPage1, SLOT_ROW_TOPS.page1, index);
+    drawPokemonSlot(page1, coords, pokemon, FIELD_MAX_WIDTH.slotPage1, true);
   });
 
   const page2 = pages[1];
   const p2 = LAYOUT.page2;
-  const pokemonOffset2 = LAYOUT.pokemonPage2;
 
-  text(page2, data.playerName, p2.playerName);
-  text(page2, data.trainerName, p2.trainerName);
-  text(page2, data.teamName, p2.teamName);
-  text(page2, data.switchProfile, p2.switchProfile);
-
-  if (data.ageDivision === "Juniors") {
-    text(page2, "X", p2.juniors);
-  }
-
-  if (data.ageDivision === "Seniors") {
-    text(page2, "X", p2.seniors);
-  }
-
-  if (data.ageDivision === "Masters") {
-    text(page2, "X", p2.masters);
-  }
-
-  const page2Columns = [27, 319];
-  const page2RowTops = [168.6, 370.0, 571.4];
-  const pageHeight = 792;
+  text(page2, data.playerName, p2.playerName, headerLeft);
+  text(page2, data.trainerName, p2.trainerName, headerLeft);
+  text(page2, data.teamName, p2.teamName, headerLeft);
+  text(page2, data.switchProfile, p2.switchProfile, headerLeft);
+  drawAgeDivision(page2, p2);
 
   team.forEach((pokemon, index) => {
-    const x = page2Columns[index % 2];
-    const top = page2RowTops[Math.floor(index / 2)];
-
-    const y = (labelTop) => pageHeight - labelTop - 1;
-
-    const pNature = isEs ? pokemon.natureEs : pokemon.natureEn;
-    const pAbility = isEs ? pokemon.abilityEs : pokemon.abilityEn;
-    const pItem = isEs ? pokemon.itemEs : pokemon.itemEn;
-    const pMoves = isEs ? pokemon.movesEs : pokemon.movesEn;
-
-    text(page2, getPokemonDisplayName(pokemon, pdfLanguage), [
-      x + pokemonOffset2.name[0],
-      y(top + pokemonOffset2.name[1]),
-    ]);
-
-    text(page2, pNature, [
-      x + pokemonOffset2.nature[0],
-      y(top + pokemonOffset2.nature[1]),
-    ]);
-
-    text(page2, pAbility, [
-      x + pokemonOffset2.ability[0],
-      y(top + pokemonOffset2.ability[1]),
-    ]);
-
-    text(page2, pItem, [
-      x + pokemonOffset2.item[0],
-      y(top + pokemonOffset2.item[1]),
-    ]);
-
-    pMoves.forEach((move, moveIndex) => {
-      const offset = pokemonOffset2[`move${moveIndex + 1}`];
-
-      text(page2, move, [x + offset[0], y(top + offset[1])]);
-    });
+    const coords = slotCoords(LAYOUT.pokemonPage2, SLOT_ROW_TOPS.page2, index);
+    drawPokemonSlot(page2, coords, pokemon, FIELD_MAX_WIDTH.slotPage2, false);
   });
 
   const pageMode = document.getElementById("pageMode").value;
 
   const pdfBytes = await exportSelectedPages(pdfDoc, pageMode);
   const blob = new Blob([pdfBytes], { type: "application/pdf" });
+
+  if (currentPdfUrl) {
+    URL.revokeObjectURL(currentPdfUrl);
+  }
+
   const url = URL.createObjectURL(blob);
+  currentPdfUrl = url;
 
   preview.src = url;
   preview.hidden = false;
